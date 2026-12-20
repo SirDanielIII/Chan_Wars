@@ -76,7 +76,7 @@ class Config(object):
         if not os.path.exists(os.getcwd() + "/configuration/config.yml"):
             with open(os.getcwd() + "/configuration/config.yml", "w") as f:
                 # Create config file with default values if it doesn't exist
-                yaml.dump({'settings': {'audio': {'enable_music': True, 'enable_sfx': True, 'vol_music': 1.0, 'vol_sfx': 1.0}, 'fps': {'show': True, 'value': 165}, 'fullscreen': True, 'skip_intro': False, 'fast_boot': False, 'skip_enemies': True}, 'other': {'chan_card_size': [110, 165], 'boss_face_size': [500, 500], 'highest_level_beat': 1, 'last_level': 1}}, f, sort_keys=False)
+                yaml.dump({'settings': {'audio': {'enable_music': True, 'enable_sfx': True, 'vol_music': 1.0, 'vol_sfx': 1.0}, 'fps': {'show': False, 'value': 165}, 'fullscreen': False, 'skip_intro': False, 'fast_boot': False, 'skip_enemies': False}, 'other': {'chan_card_size': [110, 165], 'boss_face_size': [500, 500], 'highest_level_beat': 1, 'last_level': 1}}, f, sort_keys=False)
 
         with open(os.getcwd() + "/configuration/config.yml", "r") as f:
             # Audio settings are found in the Audio class, and are loaded during boot

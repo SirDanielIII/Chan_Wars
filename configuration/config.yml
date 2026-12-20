@@ -5,7 +5,7 @@ settings:
     vol_music: 1.0
     vol_sfx: 1.0
   fps:
-    show: true
+    show: false
     value: 165
   fullscreen: false
   skip_intro: false
@@ -13,10 +13,10 @@ settings:
   skip_enemies: false
 other:
   chan_card_size:
-    - 110
-    - 165
+  - 110
+  - 165
   boss_face_size:
-    - 500
-    - 500
+  - 500
+  - 500
   highest_level_beat: 1
   last_level: 1
