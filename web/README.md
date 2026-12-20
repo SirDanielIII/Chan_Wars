@@ -1,0 +1,40 @@
+# Chan Wars 2 in a browser
+
+## Host the game
+
+Extract [Chan_Wars-1.1.0-web.zip](https://github.com/SirDanielIII/Chan_Wars/releases/download/1.1.0/Chan_Wars-1.1.0-web.zip) into a public folder such as `/games/chan-wars/` on your site. Keep the subfolders intact. If you built the game locally, upload the contents of `web/dist/`.
+
+```html
+<iframe
+  title="Chan Wars 2: Electric Boogaloo"
+  src="/games/chan-wars/"
+  loading="lazy"
+  style="display:block;width:100%;aspect-ratio:16/9;border:0">
+</iframe>
+```
+
+Serve the folder over HTTPS. The host should serve `.wasm` as `application/wasm`, `.js` and `.mjs` as JavaScript, and allow direct downloads of the `.data`, `.whl` and `.zip` files. If the host rewrites unknown URLs to a default HTML page, exclude the game folder from that rule.
+
+The cover waits for a click or tap before downloading Python, Pygame and the game data (about 33 MB before HTTP compression). Audio loads as needed. The game uses the original 1600 × 900 coordinates and scales to fit its frame. A wide layout works best. Options are saved in browser storage where available. The web menus omit Quit and Fullscreen.
+
+## Local preview
+
+For a fresh checkout, extract the web ZIP into `web/dist/` or run the build below first. Then run this from the repository root and open [the embedded preview](http://127.0.0.1:8732/preview.html).
+
+```sh
+python -m http.server 8732 --bind 127.0.0.1 --directory web
+```
+
+## Rebuild after changing the game
+
+Use Python 3.10+, FFmpeg with libmp3lame on PATH, and an activated Emscripten SDK with `EMSDK` set. Run from the repository root.
+
+```sh
+python web/build.py
+```
+
+The builder uses the SDK's `file_packager.py` and a precompiled [Pyodide](https://github.com/pyodide/pyodide/tree/0.29.2) WebAssembly runtime. It downloads runtime files from jsDelivr and license files from GitHub on the first build. Subsequent builds reuse `.cache/`. The output is self-contained. No Python installation or CDN connection is required to play.
+
+The builder converts the game's frame loops to generators in the packaged copy. `browser.py` connects timers, input and settings to the browser. `audio.js` implements the game's sound channels with Web Audio. The desktop Python files, source art and WAV files stay unchanged.
+
+The original audio credits are in `song_credits.txt`. The runtime folder includes license texts and the original [pygame-ce](https://github.com/pygame-community/pygame-ce) and [PyYAML](https://github.com/yaml/pyyaml) wheels.
