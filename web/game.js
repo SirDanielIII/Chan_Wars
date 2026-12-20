@@ -2,8 +2,6 @@ import { mixer } from "./audio.js";
 
 const canvas = document.querySelector("#canvas");
 const input = document.querySelector("#input");
-const cover = document.querySelector("#cover");
-const play = document.querySelector("#play");
 const status = document.querySelector("#status");
 
 async function get(path) {
@@ -40,14 +38,17 @@ async function loadResources(fs, resources) {
     }
   }
   await Promise.all(Array.from({length: 4}, download));
-  status.textContent = "";
 }
 
 async function start() {
-  play.disabled = true;
-  play.textContent = "Loading game…";
   const sound = new AudioContext();
-  await sound.resume();
+  // Some browsers require a gesture for audio. Startup can continue silently.
+  function resumeAudio() {
+    if (sound.state === "suspended") sound.resume().catch(console.warn);
+  }
+  for (const type of ["pointerdown", "pointerup", "keydown"]) {
+    document.addEventListener(type, resumeAudio);
+  }
   const runtime = new URL("./runtime/", import.meta.url).href;
   const [py, files, bytes] = await Promise.all([
     import("./runtime/pyodide.mjs").then(m => m.loadPyodide({indexURL: runtime})),
@@ -64,7 +65,7 @@ async function start() {
     fs.writeFile(filename, new Uint8Array(bytes, start, end - start));
   }
   await loadResources(fs, files.resources);
-  play.textContent = "Starting game…";
+  status.textContent = "Starting game…";
   fs.chdir("/game");
   py.runPython(fs.readFile("browser.py", {encoding: "utf8"}));
   const frame = py.globals.get("frame");
@@ -74,10 +75,7 @@ async function start() {
     if (!event.isPrimary || event.button > 0) return;
     const box = input.getBoundingClientRect();
     const down = event.type === "pointerdown";
-    if (down) {
-      input.setPointerCapture(event.pointerId);
-      if (sound.state === "suspended") sound.resume();
-    }
+    if (down) input.setPointerCapture(event.pointerId);
     point((event.clientX - box.left) * 1600 / box.width,
           (event.clientY - box.top) * 900 / box.height,
           down ? 1 : event.type === "pointermove" ? 0 : 2);
@@ -85,8 +83,7 @@ async function start() {
   for (const type of ["pointermove", "pointerdown", "pointerup", "pointercancel"]) {
     input.addEventListener(type, pointer);
   }
-  cover.hidden = true;
-  input.focus({preventScroll: true});
+  status.hidden = true;
   let due = 0;
   function animate(now) {
     try {
@@ -110,11 +107,12 @@ async function start() {
 
 function failed(error) {
   console.error(error);
-  cover.hidden = false;
-  play.disabled = false;
-  play.textContent = "Reload";
-  status.textContent = "The game couldn't load. Check your connection and try again.";
-  play.onclick = () => location.reload();
+  status.hidden = false;
+  status.textContent = "The game couldn't load. ";
+  const retry = document.createElement("a");
+  retry.href = location.href;
+  retry.textContent = "Reload";
+  status.append(retry);
 }
 
-play.onclick = () => start().catch(failed);
+start().catch(failed);

@@ -17,7 +17,9 @@ Serve the folder over HTTPS. The host should serve `.wasm` as `application/wasm`
 
 The web build includes all 133 files from the desktop game's `resources/` folder byte for byte. The ZIP uses lossless level 9 compression. All artwork keeps its original resolution, and the 47 WAVs and two MP3s keep their original encoding.
 
-The cover waits for a click or tap before loading the game. A first visit through startup downloads about 147 MiB of code, artwork and fonts before HTTP compression. Music and sound effects load on demand. Check that your host can serve individual WAV files up to 56 MiB.
+The game starts automatically when the iframe loads. The web config ships with `fast_boot: true` and `skip_intro: false`. The original boot sequence and intro lead to the in-game menu. Browsers that restrict autoplay may keep sound muted until the player clicks or taps inside the game.
+
+On a first visit, startup downloads about 147 MiB of code, artwork and fonts before HTTP compression. Music and sound effects load on demand. Check that your host can serve individual WAV files up to 56 MiB. The example uses `loading="lazy"` to defer the download until the game is near the viewport.
 
 The game uses the original 1600 × 900 coordinates and scales to fit its frame. A wide layout works best. Options are saved in browser storage where available. The web menus omit Quit and Fullscreen.
 

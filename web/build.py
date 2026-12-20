@@ -121,6 +121,12 @@ def package(stage, dist):
         dest.parent.mkdir(parents=True, exist_ok=True)
         if src.suffix == ".py":
             dest.write_text(browser_source(src), encoding="utf-8")
+        elif src == ROOT / "configuration/config.yml":
+            # Only the web copy defaults to Fast Boot.
+            config, count = re.subn(rb"(?m)^(  fast_boot: )(?:true|false)\b", rb"\g<1>true", src.read_bytes())
+            if count != 1:
+                raise ValueError("Expected one fast_boot setting in config.yml")
+            dest.write_bytes(config)
         else:
             shutil.copyfile(src, dest)
     shutil.copyfile(WEB / "browser.py", stage / "browser.py")

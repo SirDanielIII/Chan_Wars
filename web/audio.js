@@ -29,6 +29,9 @@ export function mixer(context) {
     }
 
     async play(sound, loops = 0) {
+      // A suspended context would replay all of the intro effects on the
+      // first click. Only keep the current looping music ready to start.
+      if (loops !== -1 && context.state === "suspended") return;
       this.active?.source?.stop();
       const item = {sound, gain: context.createGain()};
       this.active = item;
@@ -53,7 +56,11 @@ export function mixer(context) {
     fadeout(ms) {
       const item = this.active;
       if (!item || item.fading) return;
-      if (!item.source) { this.active = null; return; }
+      if (!item.source || context.state === "suspended") {
+        item.source?.stop();
+        this.active = null;
+        return;
+      }
       item.fading = true;
       const end = context.currentTime + ms / 1000;
       item.gain.gain.setValueAtTime(item.gain.gain.value, context.currentTime);
