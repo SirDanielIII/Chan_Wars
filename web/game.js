@@ -12,10 +12,41 @@ async function get(path) {
   return response;
 }
 
+async function loadResources(fs, resources) {
+  const queue = [];
+  let total = 0;
+  let loaded = 0;
+  for (const [url, size] of Object.entries(resources)) {
+    const path = "/game/" + url;
+    fs.mkdirTree(path.slice(0, path.lastIndexOf("/")));
+    // Preserve directory order for the boss cards. Audio only needs a name
+    // here because Web Audio fetches the original file when it plays.
+    fs.writeFile(path, new Uint8Array(0));
+    if (size) {
+      queue.push([url, size]);
+      total += size;
+    }
+  }
+
+  async function download() {
+    while (queue.length) {
+      const [url, size] = queue.shift();
+      const response = await get(url);
+      const data = new Uint8Array(await response.arrayBuffer());
+      if (data.byteLength !== size) throw new Error("Incomplete download of " + url);
+      fs.writeFile("/game/" + url, data);
+      loaded += size;
+      status.textContent = "Loading artwork… " + Math.floor(100 * loaded / total) + "%";
+    }
+  }
+  await Promise.all(Array.from({length: 4}, download));
+  status.textContent = "";
+}
+
 async function start() {
   play.disabled = true;
   play.textContent = "Loading game…";
-  const sound = new AudioContext({sampleRate: 44100});
+  const sound = new AudioContext();
   await sound.resume();
   const runtime = new URL("./runtime/", import.meta.url).href;
   const [py, files, bytes] = await Promise.all([
@@ -23,7 +54,6 @@ async function start() {
     get("files.json").then(r => r.json()),
     get("game.data").then(r => r.arrayBuffer())
   ]);
-  play.textContent = "Starting game…";
   await py.loadPackage(["pygame-ce", "pyyaml"]);
   py.canvas.setCanvas2D(canvas);
   py.registerJsModule("web_mixer", mixer(sound));
@@ -33,6 +63,8 @@ async function start() {
     fs.mkdirTree(filename.slice(0, filename.lastIndexOf("/")));
     fs.writeFile(filename, new Uint8Array(bytes, start, end - start));
   }
+  await loadResources(fs, files.resources);
+  play.textContent = "Starting game…";
   fs.chdir("/game");
   py.runPython(fs.readFile("browser.py", {encoding: "utf8"}));
   const frame = py.globals.get("frame");

@@ -17,9 +17,9 @@ CACHE = WEB / ".cache"
 PYODIDE = "0.29.2"
 
 
-def runtime():
+def runtime(dist):
     """Self-host the Emscripten Python runtime and both game dependencies."""
-    folder = DIST / "runtime"
+    folder = dist / "runtime"
     folder.mkdir(parents=True, exist_ok=True)
 
     def fetch(name, digest=None, url=None):
@@ -49,46 +49,24 @@ def runtime():
         fetch(f"{name}-LICENSE.txt", url="https://raw.githubusercontent.com/" + path)
 
 
-def convert(source, dest, *args):
-    """Keep FFmpeg's scaled textures and compressed audio between builds."""
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    if dest.exists() and dest.stat().st_mtime >= source.stat().st_mtime:
-        return
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", source, *args, dest], check=True)
-
-
-def resources(stage):
+def resources(dist):
+    """Ship the desktop files verbatim, including the original WAVs and artwork."""
+    preload = {}
     for src in sorted((ROOT / "resources").rglob("*")):
+        if not src.is_file():
+            continue
         relative = src.relative_to(ROOT)
-        if not src.is_file() or "slash" in relative.parts or src.suffix == ".gif":
-            continue
-        target = stage / relative
+        target = dist / relative
         target.parent.mkdir(parents=True, exist_ok=True)
-        if src.suffix in (".wav", ".mp3"):
-            # Let the original directory-based loaders discover each sound.
-            # Actual audio is served separately so unused levels cost no bandwidth.
-            audio = DIST / relative.with_suffix(".mp3")
-            if src.suffix == ".mp3":
-                audio.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(src, audio)
-            else:
-                convert(src, audio, "-codec:a", "libmp3lame", "-b:a", "128k")
-            target.touch()
-            continue
-        size = None
-        if src.parent.name == "chan_cards" or src.name == "card_back.png":
-            size = "110:165"
-        elif src.parent.name in ("boss", "chan_enemies"):
-            size = "500:500"
-        elif src.name in ("icon.png", "logo_daniel^2.png", "logo_chan_wars_2.png"):
-            size = {"icon.png": "421:419", "logo_daniel^2.png": "600:600", "logo_chan_wars_2.png": "812:243"}[src.name]
-        elif src.name.startswith("background.") or src.name in ("siberia.jpg", "win_screen.png", "lose_screen.png"):
-            size = "1600:900"
-        if size:
-            cached = CACHE / relative
-            convert(src, cached, "-vf", f"scale={size}:flags=lanczos", "-frames:v", "1", "-q:v", "3")
-            src = cached
         shutil.copyfile(src, target)
+        # The game only opens images, fonts and audio. Web Audio fetches
+        # sounds on demand, so only their names are needed at startup.
+        if src.suffix.lower() in (".wav", ".mp3"):
+            preload[relative.as_posix()] = 0
+        elif src.suffix.lower() in (".png", ".jpg", ".ttf") and "slash" not in relative.parts:
+            preload[relative.as_posix()] = src.stat().st_size
+    return preload
+
 
 def without_block(code, start, stop):
     """Remove a desktop-only block, failing the build if the menu has changed."""
@@ -137,7 +115,7 @@ def browser_source(path):
     return code
 
 
-def package(stage):
+def package(stage, dist):
     for src in [ROOT / "main.py", *sorted((ROOT / "bin").rglob("*.py")), *sorted((ROOT / "configuration").rglob("*.yml"))]:
         dest = stage / src.relative_to(ROOT)
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -153,26 +131,32 @@ def package(stage):
     subprocess.run([os.environ.get("EMSDK_PYTHON", "python"), str(packager), "game.data",
                     "--preload", "game@/game", "--js-output=game.js", "--separate-metadata"],
                    cwd=stage.parent, check=True)
-    shutil.copyfile(stage.parent / "game.data", DIST / "game.data")
-    shutil.copyfile(stage.parent / "game.js.metadata", DIST / "files.json")
+    shutil.copyfile(stage.parent / "game.data", dist / "game.data")
+    metadata = json.loads((stage.parent / "game.js.metadata").read_text())
+    metadata["resources"] = resources(dist)
+    (dist / "files.json").write_text(json.dumps(metadata), encoding="utf-8")
 
 
 def build():
-    runtime()
-    with tempfile.TemporaryDirectory(dir=CACHE) as tmp:
-        stage = Path(tmp) / "game"
-        resources(stage)
-        shutil.copyfile(stage / "resources/menus/main.png", DIST / "cover.png")
-        shutil.copyfile(stage / "resources/icon.png", DIST / "icon.png")
-        package(stage)
-    for file in ("index.html", "game.js", "audio.js"):
-        shutil.copyfile(WEB / file, DIST / file)
-    shutil.copyfile(ROOT / "resources/song_credits.txt", DIST / "song_credits.txt")
+    CACHE.mkdir(exist_ok=True)
     archive = WEB / "Chan_Wars-1.1.0-web.zip"
-    with ZipFile(archive, "w", ZIP_DEFLATED, compresslevel=9) as z:
-        for src in sorted(DIST.rglob("*")):
-            if src.is_file():
-                z.write(src, src.relative_to(DIST))
+    # Start clean so converted files from an older build cannot leak into the site.
+    with tempfile.TemporaryDirectory(dir=CACHE) as tmp:
+        dist = Path(tmp) / "dist"
+        runtime(dist)
+        package(Path(tmp) / "game", dist)
+        for file in ("index.html", "game.js", "audio.js"):
+            shutil.copyfile(WEB / file, dist / file)
+        with ZipFile(Path(tmp) / archive.name, "w", ZIP_DEFLATED, compresslevel=9) as z:
+            for src in sorted(dist.rglob("*")):
+                if src.is_file():
+                    z.write(src, src.relative_to(dist))
+        if DIST.exists():
+            if DIST.resolve() != DIST:
+                raise ValueError(f"Unexpected build directory: {DIST.resolve()}")
+            DIST.rename(Path(tmp) / "old-dist")
+        dist.rename(DIST)
+        (Path(tmp) / archive.name).replace(archive)
     print(f"Static site: {DIST}\nUpload archive: {archive}")
 
 

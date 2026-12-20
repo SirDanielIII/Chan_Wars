@@ -66,7 +66,7 @@ export function mixer(context) {
   return {
     Channel: index => channels[index],
     Sound: path => ({
-      url: path.replace(/^.*\/resources\//, "resources/").replace(/\.wav$/, ".mp3"),
+      url: path.replace(/^.*\/resources\//, "resources/"),
       volume: 1,
       set_volume(value) { this.volume = value; }
     })
