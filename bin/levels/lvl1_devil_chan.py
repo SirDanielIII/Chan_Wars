@@ -71,7 +71,6 @@ class BossDevilChan(Level):
         self.typ_box_align_y2 = 730
         self.typ_queue = Queue()
         self.typ_queue_update = True
-        self.typ_last_shake = [0, 0]
         # ------------------------------------------------------------------------------------------------------------------
         # Event Handler
         self.event = "enemy_intro"
@@ -95,7 +94,6 @@ class BossDevilChan(Level):
         self.typ_box_align_y2 = 730
         self.typ_queue = Queue()
         self.typ_queue_update = True
-        self.typ_last_shake = [0, 0]
         if not self.config.skip_enemies:
             self.battle = "enemy"
             self.event = "enemy_intro"
@@ -104,7 +102,11 @@ class BossDevilChan(Level):
             self.event = "boss_intro"
         # ------------------------------------------------------------------------------------------------------------------
         # Game Attributes Initialization
-        self.fade_in = True
+        self.restore()
+        self.card_canvas_y = self.height
+        self.card_game = False
+        self.game_transition_in = False
+        self.game_transition_out = False
         for timer in self.timer_dict:
             self.timer_dict[timer].time_reset()
         self.audio.dj(None, 0, ["music", 0], 1000, False, None, None)
@@ -232,7 +234,7 @@ class BossDevilChan(Level):
         match self.event:
             # ------------------------------------------------------------------------------------------------------------------
             # Generic Events
-            case "attack":  # Event happens after dialogue is complete. Brings up the card game screen.
+            case "attack" if not self.fade_out:  # Back must finish fading before the cards take over.
                 self.attack()
             # ------------------------------------------------------------------------------------------------------------------
             # Boss events
@@ -370,14 +372,7 @@ class BossDevilChan(Level):
                                            messages.peek()["pause"], 5, self.config.audio_card_game["blip"] if "enemy" in self.event else self.config.audio_lvl_1["blip"])
                 case 2:  # Line 2
                     self.typ_l2.queue_text(messages.peek()["text"])  # Method has logic inside it to only update once in a loop
-                    # Render first line
-                    if messages.size() > 1:  # Need to check this as messages gets popped when its finished blitting below
-                        self.typ_l1.render(self.text_canvas,
-                                           0,
-                                           self.config.f_boss_text, white, self.typ_box_align_x, self.typ_box_align_y1,
-                                           self.typ_last_shake,
-                                           0, 5, self.config.audio_card_game["blip"] if "enemy" in self.event else self.config.audio_lvl_1["blip"])
-                    # # Render second line
+                    self.typ_l1.redraw(self.text_canvas, self.typ_box_align_x, self.typ_box_align_y1)
                     self.typ_finished = \
                         self.typ_l2.render(self.text_canvas,
                                            messages.peek()["delay"],
@@ -386,7 +381,6 @@ class BossDevilChan(Level):
                                            messages.peek()["pause"], 6, self.config.audio_card_game["blip"] if "enemy" in self.event else self.config.audio_lvl_1["blip"])
         # ----------------------------------------------------------------------------------------------------------
         if self.typ_finished:  # This occurs after the typewriter has finished blitting and completed its pause
-            self.typ_last_shake = messages.peek()["shake"]  # Store last shake variable for the first line when blitting the second line
             if self.fade_out_text:  # Fades out textbox if required
                 if self.fade_screen_out("text", self.text_canvas, self.transition_speed, dt):
                     if clear:  # Clears textbox if true & after the textbox finishes fading out
@@ -547,7 +541,6 @@ class BossDevilChan(Level):
                     self.audio.dj(None, None, None, 800, False, 3, self.config.audio_interact["fade"])
                 if self.back_button.check_hover():
                     self.audio.dj(None, None, None, 800, False, 2, self.config.audio_interact["highlight"])
-                    self.next_level = 2
                 if self.transition_out("game", self.game_canvas, dt):
                     self.restore()
                     self.audio.dj(None, 0, ["music", 2], 1000, False, None, None)

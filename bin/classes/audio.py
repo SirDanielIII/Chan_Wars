@@ -25,6 +25,7 @@ class Audio(object):
         # Music Handling
         self.song = None
         self.music_channel = 0
+        self.fading_music = set()
 
     def dj(self, song, music_c, fade_channel, ms, update, sfx_c, sfx, overlap="unused"):
         """ Handles music activation, switching, and fading.
@@ -70,7 +71,10 @@ class Audio(object):
 
         try:
             if fade_channel[0] == "music":
-                self.music_channels[fade_channel[1]].fadeout(ms)
+                channel = self.music_channels[fade_channel[1]]
+                if channel.get_busy() and channel not in self.fading_music:
+                    channel.fadeout(ms)
+                    self.fading_music.add(channel)
             if fade_channel[0] == "sfx":
                 self.sfx_channels[fade_channel[1]].fadeout(ms)
         except TypeError:
@@ -98,7 +102,11 @@ class Audio(object):
         # Music Channel and Audio Control
         for i in self.music_channels:
             if self.enable_music:
-                i.set_volume(self.vol_music)
+                # Let the mixer control volume until the outgoing track stops.
+                if not i.get_busy():
+                    self.fading_music.discard(i)
+                if i not in self.fading_music:
+                    i.set_volume(self.vol_music)
                 i.unpause()
             else:  # Mute Music
                 i.pause()

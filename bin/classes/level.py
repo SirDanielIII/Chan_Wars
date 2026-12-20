@@ -37,7 +37,11 @@ class Level(ABC):
         self.fade_in = True
         self.fade_out = False
         self.alpha_game = 0
+        self.fade_in_text = False
+        self.fade_out_text = False
         self.alpha_text = 255
+        self.text_canvas.set_alpha(self.alpha_text)
+        self.text_canvas.fill((0, 0, 0, 0))
         self.freeze = True
 
     # ------------------------------------------------------------------------------------------------------------------

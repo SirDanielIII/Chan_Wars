@@ -21,6 +21,7 @@ class Typewriter(Timer):  # Implementation of Queue data type / structure
         self.update_text_lock = False
         self.str_to_blit = ""
         self.blit_final = ""
+        self.shake = (0, 0)
 
     def enqueue(self, item):
         """ Adds a new item to the back of the queue.
@@ -52,9 +53,15 @@ class Typewriter(Timer):  # Implementation of Queue data type / structure
     def unlock(self):
         self.update_text_lock = False
 
+    def redraw(self, screen, x, y):
+        """Keep a completed line visible with its own shake until clear() is called."""
+        if self.blit_final:
+            screen.blit(self.blit_final, (x + uniform(0, self.shake[0]), y + uniform(0, self.shake[1])))
+
     def render(self, screen, delay, font, clr, x, y, shake, pause, channel, blip):
         self.blit_final = font.render(self.str_to_blit, True, clr)
-        screen.blit(self.blit_final, (x + uniform(0, shake[0]), y + uniform(0, shake[1])))
+        self.shake = shake
+        self.redraw(screen, x, y)
         # Typewriter Effect
         if not self.is_empty() and self.seconds >= delay:  # Creates controlled "delay" in seconds
             try:

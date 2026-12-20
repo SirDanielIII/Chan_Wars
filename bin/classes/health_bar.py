@@ -50,8 +50,8 @@ class HealthBar(object):
 
     # ------------------------------------------------------------------------------------------------------------------
     def width_proportional(self, var, var_max):
-        # The width of the bar is tied to how much the value fits in a range, returned in a percentage (E.G. 0.4)
-        return self.w * (var / var_max)
+        # Use the same whole-pixel width for the right offset and the rectangle.
+        return int(self.w * (var / var_max))
 
     # ------------------------------------------------------------------------------------------------------------------
     def render(self, hp, speed, dt, right=False):
@@ -75,7 +75,6 @@ class HealthBar(object):
         # ------------------------------------------------------------------------------------------------------------------
         # Right Aligned Bar
         else:
-            # BUG: Due to rounding errors, a bit of red shows up on the right side
             pg.draw.rect(self.screen, self.clr_main,
                          pg.Rect(self.x + (self.w - self.width_proportional(self.hp, self.max_hp)),  # Offset by MAX WIDTH - LOST WIDTH
                                  self.y,
